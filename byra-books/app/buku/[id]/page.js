@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
 import { useSettings } from '@/lib/useSettings';
 import { useI18n } from '@/lib/i18n';
-import { rupiah, hargaAktif, tanggal, waLink } from '@/lib/format';
+import { rupiah, hargaAktif, tanggal, waLink, hasWa } from '@/lib/format';
 import { Cover, Badges } from '@/components/BookCard';
 import BookCard from '@/components/BookCard';
 import Reveal from '@/components/Reveal';
@@ -164,7 +164,7 @@ export default function BukuDetail() {
                 {t('detail.shopee')}
               </a>
             )}
-            {s.wa_number && (
+            {hasWa(s.wa_number) && (
               <a
                 className="btn btn-ghost btn-sm"
                 target="_blank"

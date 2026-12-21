@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { rupiah, hargaAktif, dbError } from '@/lib/format';
+import { rupiah, hargaAktif, dbError, STATUS, LEGACY_STATUS } from '@/lib/format';
 import {
   IconPlus, IconUpload, IconCheck, IconArrowLeft, IconReceipt,
 } from '@/components/Icons';
@@ -12,29 +12,15 @@ async function loadXlsx() {
   return mod.default && mod.default.read ? mod.default : mod;
 }
 
-const STATUS_KEYS = ['menunggu_pembayaran', 'dibayar', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
-const STATUS_LABEL = {
-  menunggu_pembayaran: 'Menunggu Pembayaran',
-  dibayar: 'Pembayaran Diterima',
-  diproses: 'Sedang Diproses',
-  dikirim: 'Dikirim',
-  selesai: 'Selesai',
-  dibatalkan: 'Dibatalkan',
-};
+const STATUS_KEYS = Object.keys(STATUS);
+const STATUS_LABEL = STATUS;
 const STATUS_ALIAS = {
-  'menunggu pembayaran': 'menunggu_pembayaran',
-  'pembayaran diterima': 'dibayar',
-  'sedang diproses': 'diproses',
-  'dikirim': 'dikirim',
-  'selesai': 'selesai',
-  'dibatalkan': 'dibatalkan',
-  'completed': 'selesai',
-  'shipped': 'dikirim',
-  'processing': 'diproses',
-  'paid': 'dibayar',
-  'cancelled': 'dibatalkan',
-  'canceled': 'dibatalkan',
-  'pending': 'menunggu_pembayaran',
+  ...LEGACY_STATUS,
+  'menunggu pembayaran': 'received', 'pembayaran diterima': 'received', 'sedang diproses': 'ordered',
+  'order received': 'received', 'received': 'received', 'pending': 'received', 'paid': 'received',
+  'ordered from publisher/distributor': 'ordered', 'ordered': 'ordered', 'processing': 'ordered',
+  'in transit': 'in_transit', 'arrived at warehouse': 'arrived', 'arrived': 'arrived', 'packed': 'packed',
+  'shipped': 'shipped', 'completed': 'shipped', 'canceled': 'cancelled', 'cancelled': 'cancelled',
 };
 
 const randomCode = () => 'BYRA-' + Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -42,7 +28,7 @@ const normIsbn = (v) => String(v || '').replace(/[^0-9Xx]/g, '').toUpperCase();
 const normalizeStatus = (v) => {
   const raw = String(v || '').trim().toLowerCase();
   if (STATUS_KEYS.includes(raw)) return raw;
-  return STATUS_ALIAS[raw] || 'selesai';
+  return STATUS_ALIAS[raw] || STATUS_ALIAS[raw.replace(/_/g, ' ')] || 'shipped';
 };
 
 function newItem() {
@@ -75,7 +61,12 @@ async function insertOrder(o) {
     total: subtotal + shipping,
     tracking_number: o.tracking_number ? String(o.tracking_number).trim() : null,
     admin_note: o.admin_note ? String(o.admin_note).trim() : null,
+    // kosong = otomatis (pelanggan dengan nomor WA sama memakai kode yang sama)
+    customer_code: o.customer_code ? String(o.customer_code).trim().toUpperCase() : null,
   };
+  // sudah dibayar: dari kolom paid_amount, atau dianggap lunas bila status shipped
+  const paidRaw = String(o.paid_amount ?? '').trim();
+  payload.paid_amount = paidRaw !== '' ? Math.max(Number(paidRaw) || 0, 0) : payload.status === 'shipped' ? payload.total : 0;
   if (o.created_at) {
     const d = new Date(o.created_at);
     if (!Number.isNaN(d.getTime())) payload.created_at = d.toISOString();
@@ -99,7 +90,7 @@ export default function ImportOrders() {
 
   const [form, setForm] = useState({
     code: '', customer_name: '', phone: '', email: '', address: '', city: '',
-    courier: 'JNE', status: 'selesai', shipping_cost: '0', tracking_number: '',
+    courier: 'JNE', status: 'shipped', shipping_cost: '0', tracking_number: '',
     admin_note: '', created_at: '',
     items: [newItem()],
   });
@@ -164,7 +155,7 @@ export default function ImportOrders() {
       setMsg({ type: 'ok', text: `Pesanan ${data.code} tersimpan ✔` });
       setForm({
         code: '', customer_name: '', phone: '', email: '', address: '', city: '',
-        courier: 'JNE', status: 'selesai', shipping_cost: '0', tracking_number: '',
+        courier: 'JNE', status: 'shipped', shipping_cost: '0', tracking_number: '',
         admin_note: '', created_at: '',
         items: [newItem()],
       });
@@ -237,6 +228,8 @@ export default function ImportOrders() {
         return {
           line: i + 2,
           code: get(row, 'code'),
+          customer_code: get(row, 'customer_code'),
+          paid_amount: get(row, 'paid_amount'),
           customer_name: name,
           phone,
           email: get(row, 'email'),
@@ -287,28 +280,30 @@ export default function ImportOrders() {
 
   const downloadTemplate = async () => {
     const XLSX = await loadXlsx();
-    const headers = ['code', 'customer_name', 'phone', 'email', 'address', 'city', 'courier', 'status', 'shipping_cost', 'tracking_number', 'created_at', 'items', 'admin_note'];
-    const sample = ['BYRA-CONTOH1', 'Nama Pelanggan', '08123456789', 'email@contoh.com', 'Alamat lengkap', 'Bandung', 'JNE', 'selesai', 20000, 'RESI123', '2025-01-31', '9781234567890:1|9789876543210:2', 'Order lama'];
+    const headers = ['code', 'customer_code', 'customer_name', 'phone', 'email', 'address', 'city', 'courier', 'status', 'shipping_cost', 'tracking_number', 'created_at', 'items', 'admin_note', 'paid_amount'];
+    const sample = ['BYRA-CONTOH1', '', 'Nama Pelanggan', '08123456789', 'email@contoh.com', 'Alamat lengkap', 'Bandung', 'JNE', 'shipped', 20000, 'RESI123', '2025-01-31', '9781234567890:1|9789876543210:2', 'Order lama', ''];
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([headers, sample]);
-    ws['!cols'] = [14, 22, 16, 24, 34, 16, 10, 14, 12, 18, 14, 34, 24].map((wch) => ({ wch }));
+    ws['!cols'] = [14, 14, 22, 16, 24, 34, 16, 10, 14, 12, 18, 14, 34, 24, 14].map((wch) => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, 'Order');
 
     const guide = [
       ['Kolom', 'Keterangan'],
       ['code', 'Opsional. Kosongkan untuk generate otomatis.'],
+      ['customer_code', 'Opsional. Kode customer (mis. BYR-AU8989). Kosongkan → otomatis; nomor WA yang sama memakai kode yang sama.'],
       ['customer_name', 'Wajib diisi.'],
       ['phone', 'Wajib diisi. Nomor WhatsApp pelanggan.'],
       ['email', 'Opsional.'],
       ['address', 'Wajib diisi. Alamat lengkap.'],
       ['city', 'Opsional.'],
       ['courier', 'Opsional. Contoh: JNE, J&T.'],
-      ['status', 'menunggu_pembayaran / dibayar / diproses / dikirim / selesai / dibatalkan. Default: selesai.'],
+      ['status', 'received / ordered / in_transit / arrived / packed / shipped / cancelled (status lama seperti selesai, dikirim juga diterima). Default: shipped.'],
       ['shipping_cost', 'Angka rupiah tanpa titik. Contoh: 20000.'],
       ['tracking_number', 'Opsional. Nomor resi.'],
       ['created_at', 'Opsional. Format YYYY-MM-DD.'],
       ['items', 'Wajib. Format ISBN:qty|ISBN:qty. Contoh: 9781234567890:1|9789876543210:2. Harga diambil dari katalog. Format kolom sebagai Text agar ISBN tidak berubah.'],
       ['admin_note', 'Opsional. Catatan internal admin.'],
+      ['paid_amount', 'Opsional. Jumlah yang sudah dibayar (rupiah). Kosong → status shipped dianggap lunas, selain itu 0.'],
     ];
     const ws2 = XLSX.utils.aoa_to_sheet(guide);
     ws2['!cols'] = [{ wch: 22 }, { wch: 95 }];

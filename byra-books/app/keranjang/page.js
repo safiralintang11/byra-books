@@ -75,7 +75,7 @@ export default function Keranjang() {
 
           <aside className="summary-card">
             <h2>{t('cart.summary')}</h2>
-            <div className="summary-row"><span>{t('common.items')}</span><b>{t('cart.itemCount', { count: items.reduce((n, i) => n + i.qty, 0) })}</b></div>
+            <div className="summary-row"><span>{t('track.statItems')}</span><b>{t('cart.itemCount', { count: items.reduce((n, i) => n + i.qty, 0) })}</b></div>
             <div className="summary-row"><span>{t('cart.subtotal')}</span><b>{rupiah(subtotal)}</b></div>
             <div className="summary-row"><span>{t('cart.shipping')}</span><span>{t('cart.shippingNote')}</span></div>
             <div className="summary-total"><span>{t('cart.total')}</span><b>{rupiah(subtotal)}</b></div>

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { eventState, sortBatches, STATE_LABEL } from '@/lib/batch';
 import { supabase } from '@/lib/supabase';
 import { rupiah, dbError } from '@/lib/format';
 import { IconPlus, IconSearch } from '@/components/Icons';
@@ -29,7 +30,7 @@ export default function AdminBuku() {
   }, [q]);
 
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
-  useEffect(() => { supabase.from('events').select('id,title').then(({ data }) => setEvents(data || [])); }, []);
+  useEffect(() => { supabase.from('events').select('id,title,batch,po_status,starts_on,ends_on,created_at').then(({ data }) => setEvents(sortBatches(data || []))); }, []);
 
   const set = (k, v) => setEdit((p) => ({ ...p, [k]: v }));
 
@@ -186,7 +187,7 @@ export default function AdminBuku() {
               <div className="field"><label>Event / PO</label>
                 <select value={edit.event_id || ''} onChange={(e) => set('event_id', e.target.value)}>
                   <option value="">— tidak ada —</option>
-                  {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.title}</option>)}
+                  {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.title}{ev.batch ? ` — Batch ${ev.batch}` : ''} ({STATE_LABEL[eventState(ev)]})</option>)}
                 </select></div>
               {field('shopee_url', 'Link Shopee (opsional)')}
             </div>

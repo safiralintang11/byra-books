@@ -2,6 +2,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { rupiah, STATUS, STATUS_PAID, downloadCsv, tanggalJam, dbError } from '@/lib/format';
+import { orderMoney, isInactive, PAYMENT_PLANS } from '@/lib/orderMoney';
 import { IconReceipt, IconCheck, IconChart, IconUpload } from '@/components/Icons';
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -27,21 +28,26 @@ export default function Laporan() {
   const r = useMemo(() => {
     const paid = orders.filter((o) => STATUS_PAID.includes(o.status));
     const omzet = paid.reduce((s, o) => s + Number(o.total), 0);
+    const masuk = orders.reduce((s, o) => s + Number(o.paid_amount || 0) - Number(o.refunded_amount || 0), 0);
+    const piutang = paid.reduce((s, o) => s + orderMoney(o, o.order_items).balance, 0);
     const perStatus = {};
     orders.forEach((o) => (perStatus[o.status] = (perStatus[o.status] || 0) + 1));
     const top = {};
-    paid.forEach((o) => o.order_items.forEach((i) => {
+    paid.forEach((o) => o.order_items.filter((i) => !isInactive(i)).forEach((i) => {
       top[i.title] = top[i.title] || { qty: 0, rev: 0 };
       top[i.title].qty += i.qty; top[i.title].rev += i.qty * Number(i.price);
     }));
-    return { paid: paid.length, omzet, perStatus, top: Object.entries(top).sort((a, b) => b[1].qty - a[1].qty).slice(0, 15) };
+    return { paid: paid.length, omzet, masuk, piutang, perStatus, top: Object.entries(top).sort((a, b) => b[1].qty - a[1].qty).slice(0, 15) };
   }, [orders]);
 
   const exportCsv = () =>
-    downloadCsv(`laporan-${from}_${to}.csv`, [
-      ['Kode', 'Tanggal', 'Nama', 'WA', 'Status', 'Subtotal', 'Ongkir', 'Total', 'Ekspedisi', 'Resi', 'Item'],
-      ...orders.map((o) => [o.code, tanggalJam(o.created_at), o.customer_name, o.phone, STATUS[o.status], o.subtotal, o.shipping_cost, o.total, o.courier, o.tracking_number,
-        o.order_items.map((i) => `${i.title} x${i.qty}`).join(' | ')]),
+    downloadCsv(`laporan-${from || "awal"}_sd_${to || new Date().toISOString().slice(0, 10)}.csv`, [
+      ['Kode customer', 'No. pesanan', 'Tanggal', 'Nama', 'WA', 'Status', 'Pembayaran', 'Subtotal', 'Ongkir', 'Total', 'Dibayar', 'Sisa', 'Refund', 'Ekspedisi', 'Resi', 'Item'],
+      ...orders.map((o) => {
+        const m = orderMoney(o, o.order_items);
+        return [o.customer_code, o.code, tanggalJam(o.created_at), o.customer_name, o.phone, STATUS[o.status] || o.status, PAYMENT_PLANS[m.plan], o.subtotal, o.shipping_cost, m.total, m.paid, m.balance, m.refundDue, o.courier, o.tracking_number,
+          o.order_items.map((i) => `${i.title} x${i.qty} @${i.price}${isInactive(i) ? ` [${i.item_status}]` : ''}`).join(' | ')];
+      }),
     ]);
 
   return (
@@ -68,11 +74,15 @@ export default function Laporan() {
         </div>
         <div className="stat-card">
           <span className="stat-icon"><IconCheck width={20} height={20} /></span>
-          <div><b>{r.paid}</b><span>Pesanan terbayar</span></div>
+          <div><b>{r.paid}</b><span>Pesanan aktif (tidak batal)</span></div>
         </div>
         <div className="stat-card">
           <span className="stat-icon"><IconChart width={20} height={20} /></span>
-          <div><b style={{ fontSize: '1.15rem' }}>{rupiah(r.omzet)}</b><span>Omzet (terbayar)</span></div>
+          <div><b style={{ fontSize: '1.15rem' }}>{rupiah(r.omzet)}</b><span>Omzet</span></div>
+        </div>
+        <div className="stat-card">
+          <span className="stat-icon"><IconChart width={20} height={20} /></span>
+          <div><b style={{ fontSize: '1.15rem' }}>{rupiah(r.masuk)}</b><span>Uang masuk · sisa tagihan {rupiah(r.piutang)}</span></div>
         </div>
       </div>
 
@@ -83,7 +93,7 @@ export default function Laporan() {
             <table>
               <tbody>
                 {Object.entries(r.perStatus).map(([k, v]) => (
-                  <tr key={k}><td>{STATUS[k]}</td><td style={{ textAlign: 'right' }}><b>{v}</b></td></tr>
+                  <tr key={k}><td>{STATUS[k] || k}</td><td style={{ textAlign: 'right' }}><b>{v}</b></td></tr>
                 ))}
                 {Object.keys(r.perStatus).length === 0 && <tr><td className="muted">Belum ada data.</td></tr>}
               </tbody>

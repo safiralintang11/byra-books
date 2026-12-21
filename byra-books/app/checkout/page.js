@@ -16,7 +16,7 @@ export default function Checkout() {
   const s = useSettings();
   const { t } = useI18n();
   const router = useRouter();
-  const [f, setF] = useState({ customer_name: '', phone: '', email: '', address: '', city: '', courier: 'JNE', notes: '' });
+  const [f, setF] = useState({ customer_name: '', phone: '', email: '', address: '', city: '', courier: 'JNE', notes: '', payment_plan: 'dp50' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
@@ -33,18 +33,29 @@ export default function Checkout() {
     );
   }
 
+  // DP 50% hanya untuk keranjang yang berisi buku pre-order; ready stock wajib lunas
+  const hasPo = items.some((i) => i.status === 'preorder');
+  const plan = hasPo ? f.payment_plan : 'full';
+  const payNow = plan === 'dp50' ? Math.ceil(subtotal / 2) : subtotal;
+
   const submit = async (e) => {
     e.preventDefault();
+    const digits = f.phone.replace(/\D/g, '');
+    if (digits.length < 9 || digits.length > 15) {
+      setError(t('checkout.phoneInvalid'));
+      return;
+    }
     setBusy(true);
     setError('');
     const { data, error: err } = await supabase.rpc('create_order', {
-      p: { ...f, items: items.map((i) => ({ book_id: i.id, qty: i.qty })) },
+      p: { ...f, payment_plan: plan, items: items.map((i) => ({ book_id: i.id, qty: i.qty })) },
     });
     setBusy(false);
     if (err) { setError(err.message); return; }
-    addHistory(data.code, f.phone);
+    const code = data.customer_code || data.code;
+    addHistory(code, f.phone);
     clear();
-    router.push(`/pesanan?code=${data.code}&phone=${encodeURIComponent(f.phone)}&baru=1`);
+    router.push(`/pesanan?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(f.phone)}&baru=1&order=${encodeURIComponent(data.code)}`);
   };
 
   return (
@@ -99,6 +110,23 @@ export default function Checkout() {
             <textarea id="notes" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder={t('checkout.notesPlaceholder')} />
           </div>
 
+          <h2 style={{ fontSize: '1.2rem', marginTop: 8 }}>{t('checkout.payPlan')}</h2>
+          {hasPo ? (
+            <div className="pay-plans" role="radiogroup" aria-label={t('checkout.payPlan')}>
+              {[
+                ['dp50', t('checkout.planDp'), t('checkout.planDpHint', { amount: rupiah(Math.ceil(subtotal / 2)), rest: rupiah(subtotal - Math.ceil(subtotal / 2)) })],
+                ['full', t('checkout.planFull'), t('checkout.planFullHint', { amount: rupiah(subtotal) })],
+              ].map(([k, label, hint]) => (
+                <label key={k} className={`pay-plan ${f.payment_plan === k ? 'on' : ''}`}>
+                  <input type="radio" name="payment_plan" value={k} checked={f.payment_plan === k} onChange={() => set('payment_plan', k)} />
+                  <span><b>{label}</b><small>{hint}</small></span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="muted" style={{ fontSize: '.88rem', marginTop: 0 }}>{t('checkout.planReadyOnly')}</p>
+          )}
+
           {error && <div className="alert">{error}</div>}
           <button className="btn btn-primary btn-block btn-lg" disabled={busy}>
             {busy ? t('checkout.processing') : t('checkout.create')}
@@ -121,6 +149,10 @@ export default function Checkout() {
             ))}
           </div>
           <div className="summary-total"><span>{t('cart.subtotal')}</span><b>{rupiah(subtotal)}</b></div>
+          <div className="summary-row pay-now-row">
+            <span>{plan === 'dp50' ? t('checkout.payNowDp') : t('checkout.payNowFull')}</span>
+            <b>{rupiah(payNow)}</b>
+          </div>
 
           <div className="pay-info">
             <b style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--navy)', marginBottom: 6 }}>

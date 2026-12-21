@@ -23,17 +23,26 @@ export const tanggalJam = (d, lang = 'id') =>
       })
     : '';
 
+// Status pesanan (urut sesuai alur PO). Label memakai istilah dari klien.
 export const STATUS = {
-  menunggu_pembayaran: 'Menunggu Pembayaran',
-  dibayar: 'Pembayaran Diterima',
-  diproses: 'Sedang Diproses',
-  dikirim: 'Dikirim',
-  selesai: 'Selesai',
-  dibatalkan: 'Dibatalkan',
+  received: 'Order Received',
+  ordered: 'Ordered from Publisher/Distributor',
+  in_transit: 'In Transit',
+  arrived: 'Arrived at Warehouse',
+  packed: 'Packed',
+  shipped: 'Shipped',
+  cancelled: 'Cancelled',
 };
 
-export const STATUS_FLOW = ['menunggu_pembayaran', 'dibayar', 'diproses', 'dikirim', 'selesai'];
-export const STATUS_PAID = ['dibayar', 'diproses', 'dikirim', 'selesai'];
+export const STATUS_FLOW = ['received', 'ordered', 'in_transit', 'arrived', 'packed', 'shipped'];
+// pesanan yang dihitung sebagai penjualan (semua kecuali dibatalkan)
+export const STATUS_PAID = STATUS_FLOW;
+
+// status lama (sebelum migrasi 006) → status baru, dipakai import order lama
+export const LEGACY_STATUS = {
+  menunggu_pembayaran: 'received', dibayar: 'received', diproses: 'ordered',
+  dikirim: 'shipped', selesai: 'shipped', dibatalkan: 'cancelled',
+};
 
 export const hargaAktif = (b) =>
   b.discount_price && Number(b.discount_price) < Number(b.price) ? Number(b.discount_price) : Number(b.price);
@@ -83,3 +92,13 @@ export function parseCsv(text) {
   if (row.some((x) => x.trim() !== '')) rows.push(row);
   return rows;
 }
+
+/** URL dari pengguna (mis. bukti transfer) hanya boleh http(s) — cegah link "javascript:" berbahaya. */
+export const safeUrl = (u) => {
+  const v = String(u || '').trim();
+  // http(s) untuk Supabase Storage; data:image/(png|jpeg|webp|gif) hanya dipakai mode demo lokal
+  return /^https?:\/\//i.test(v) || /^data:image\/(png|jpe?g|webp|gif);/i.test(v) ? v : null;
+};
+
+/** Nomor WA dianggap valid jika minimal 9 angka — kalau tidak, tombol WA disembunyikan. */
+export const hasWa = (n) => normalizeWa(n).length >= 9;

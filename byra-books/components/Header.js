@@ -1,26 +1,34 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
-import {
-  IconCart, IconHeart, IconMenu, IconX, IconArrowRight, IconWhatsApp,
-} from '@/components/Icons';
+import { IconCart, IconHeart, IconMenu, IconX, IconWhatsApp } from '@/components/Icons';
 import { useSettings } from '@/lib/useSettings';
 import { useI18n } from '@/lib/i18n';
-import { waLink } from '@/lib/format';
+import { parseNav, pickLang, isOn } from '@/lib/siteConfig';
 import LanguageToggle from '@/components/LanguageToggle';
-import JoinGroup from '@/components/JoinGroup';
+import SmartLink, { useWaHref } from '@/components/SmartLink';
+
+export function StoreLogo({ variant = 'dark', className = '' }) {
+  const s = useSettings();
+  const store = s.store_name || 'Byra Books';
+  const custom = variant === 'light' ? (s.logo_footer_url || '') : (s.logo_url || '');
+  const src = custom || (variant === 'light' ? '/brand/logo-white.png' : '/brand/logo-navy.png');
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={store} className={className} />;
+}
 
 export default function Header() {
   const path = usePathname();
+  const search = useSearchParams();
   const { count, wish } = useCart();
   const s = useSettings();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const wa = useWaHref();
   const [open, setOpen] = useState(false);
-  const [progress, setProgress] = useState(0);
 
-  useEffect(() => { setOpen(false); }, [path]);
+  useEffect(() => { setOpen(false); }, [path, search]);
 
   useEffect(() => {
     if (open) {
@@ -30,54 +38,36 @@ export default function Header() {
     return undefined;
   }, [open]);
 
-  useEffect(() => {
-    const onScroll = () => {
-      const h = document.documentElement;
-      const max = h.scrollHeight - h.clientHeight;
-      setProgress(max > 0 ? (h.scrollTop / max) * 100 : 0);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   if (path.startsWith('/byras')) return null;
 
-  const showCalc = s.show_calculator === '1' || s.show_calculator === 'true';
-  const nav = [
-    ['/katalog', t('nav.catalog')],
-    ['/katalog?status=ready', t('nav.ready')],
-    ['/katalog?status=preorder', t('nav.preorder')],
-    ['/tentang', t('nav.about')],
-    ...(showCalc ? [['/kalkulator', t('nav.calculator')]] : []),
-    ['/pesanan', t('nav.track')],
-  ];
-
-  const isActive = (href) => {
-    const base = href.split('?')[0];
-    if (base === '/katalog') return path === '/katalog' && !href.includes('?');
-    return path === base;
+  const nav = parseNav(s.nav_menu).filter((n) => n.visible !== false);
+  const showLang = isOn(s.show_lang_toggle, true);
+  const qs = search.toString();
+  const here = qs ? `${path}?${qs}` : path;
+  const isActive = (link) => {
+    const v = String(link || '');
+    if (!v.startsWith('/')) return false;
+    return v.includes('?') ? here === v : path === v && (v !== '/katalog' || !qs);
   };
 
   return (
     <>
       <header className="site-header">
         <div className="container header-inner">
-          <Link href="/" className="brand" aria-label="Byra Books">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-navy.png" alt="Byra Books" />
+          <Link href="/" className="brand" aria-label={s.store_name || 'Byra Books'}>
+            <StoreLogo />
           </Link>
 
           <nav className="nav" aria-label="Main navigation">
-            {nav.map(([href, label]) => (
-              <Link key={href} href={href} className={`nav-link ${isActive(href) ? 'active' : ''}`}>
-                {label}
-              </Link>
+            {nav.map((n) => (
+              <SmartLink key={n.id} link={n.link} className={`nav-link ${isActive(n.link) ? 'active' : ''}`}>
+                {pickLang(n, 'label', lang)}
+              </SmartLink>
             ))}
           </nav>
 
           <div className="nav-actions">
-            <LanguageToggle className="nav-lang" />
+            {showLang && <LanguageToggle className="nav-lang" />}
             <Link href="/wishlist" className="icon-btn" aria-label={t('nav.wishlist')} title={t('nav.wishlist')}>
               <IconHeart />
               {wish.length > 0 && <span className="dot" key={wish.length}>{wish.length}</span>}
@@ -98,25 +88,25 @@ export default function Header() {
             </button>
           </div>
         </div>
-        <span className="scroll-progress" style={{ width: `${progress}%` }} />
       </header>
 
       <div className={`mobile-drawer ${open ? 'open' : ''}`} aria-hidden={!open}>
         <div className="scrim" onClick={() => setOpen(false)} />
         <aside className="panel" role="dialog" aria-label={t('nav.menu')}>
           <div className="drawer-head">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-navy.png" alt="Byra Books" />
+            <StoreLogo />
             <div className="row" style={{ gap: 8 }}>
-              <LanguageToggle />
+              {showLang && <LanguageToggle />}
               <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t('nav.closeMenu')}>
                 <IconX />
               </button>
             </div>
           </div>
           <nav className="drawer-nav">
-            {nav.map(([href, label]) => (
-              <Link key={href} href={href} className={isActive(href) ? 'active' : ''}>{label}</Link>
+            {nav.map((n) => (
+              <SmartLink key={n.id} link={n.link} className={isActive(n.link) ? 'active' : ''}>
+                {pickLang(n, 'label', lang)}
+              </SmartLink>
             ))}
             <Link href="/wishlist" className={path === '/wishlist' ? 'active' : ''}>
               {t('nav.wishlist')} {wish.length > 0 ? `(${wish.length})` : ''}
@@ -125,23 +115,13 @@ export default function Header() {
               {t('nav.cart')} {count > 0 ? `(${count})` : ''}
             </Link>
           </nav>
-          <div className="drawer-foot">
-            <Link href="/katalog" className="btn btn-block">
-              {t('home.ctaCatalog')} <IconArrowRight width={17} height={17} />
-            </Link>
-            <JoinGroup className="btn-block" size="btn-sm" label={t('nav.joinGroup')} />
-            {s.wa_number && (
-              <a
-                href={waLink(s.wa_number, t('wa.general'))}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-ghost btn-block"
-                style={{ marginTop: 8 }}
-              >
+          {wa && (
+            <div className="drawer-foot">
+              <a href={wa} target="_blank" rel="noreferrer" className="btn btn-block">
                 <IconWhatsApp width={17} height={17} /> {t('nav.chatAdmin')}
               </a>
-            )}
-          </div>
+            </div>
+          )}
         </aside>
       </div>
     </>

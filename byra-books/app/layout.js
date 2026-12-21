@@ -1,11 +1,15 @@
 import './globals.css';
-import { Nunito, Fredoka } from 'next/font/google';
+import { Suspense } from 'react';
+import { Nunito, Fredoka, Playfair_Display, Quicksand } from 'next/font/google';
 import Providers from '@/components/Providers';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 
-const nunito = Nunito({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
-const fredoka = Fredoka({ subsets: ['latin'], variable: '--font-head', display: 'swap' });
+// Font yang bisa dipilih admin (Tampilan Website → Warna & Logo). Hanya yang default di-preload.
+const nunito = Nunito({ subsets: ['latin'], variable: '--ff-nunito', display: 'swap' });
+const fredoka = Fredoka({ subsets: ['latin'], variable: '--ff-fredoka', display: 'swap' });
+const playfair = Playfair_Display({ subsets: ['latin'], variable: '--ff-playfair', display: 'swap', preload: false });
+const quicksand = Quicksand({ subsets: ['latin'], variable: '--ff-quicksand', display: 'swap', preload: false });
 
 export const metadata = {
   metadataBase: new URL(
@@ -40,9 +44,19 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="id">
-      <body className={`${nunito.variable} ${fredoka.variable}`}>
+      <head>
+        {/* Terapkan tema terakhir dari cache sebelum halaman tampil (hindari kedip warna) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{var c=localStorage.getItem('byra-theme-css');if(c){var s=document.createElement('style');s.id='byra-theme-cache';s.textContent=c;document.head.appendChild(s)}}catch(e){}",
+          }}
+        />
+      </head>
+      <body className={`${nunito.variable} ${fredoka.variable} ${playfair.variable} ${quicksand.variable}`}>
         <Providers>
-          <Header />
+          <Suspense fallback={null}>
+            <Header />
+          </Suspense>
           <main>{children}</main>
           <Footer />
         </Providers>

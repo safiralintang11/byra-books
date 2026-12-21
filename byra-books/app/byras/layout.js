@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, isDemoMode } from '@/lib/supabase';
+import { DEMO_ADMIN } from '@/lib/mockSupabase';
 import { dbError } from '@/lib/format';
 import {
   IconHome, IconReceipt, IconBook, IconUpload, IconTag, IconCalculator,
@@ -14,17 +15,33 @@ const withTimeout = (promise, ms) => Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error('Koneksi ke Supabase timeout. Coba lagi.')), ms)),
 ]);
 
-const MENU = [
-  ['/byras', 'Dashboard', IconHome],
-  ['/byras/pesanan', 'Pesanan', IconReceipt],
-  ['/byras/buku', 'Buku', IconBook],
-  ['/byras/import', 'Import / Export', IconUpload],
-  ['/byras/event', 'Event & PO', IconTag],
-  ['/byras/kalkulator', 'Kalkulator Fee', IconCalculator],
-  ['/byras/tampilan', 'Tampilan', IconLayout],
-  ['/byras/laporan', 'Laporan', IconChart],
-  ['/byras/pengaturan', 'Pengaturan', IconSettings],
+const MENU_GROUPS = [
+  {
+    label: 'Toko',
+    items: [
+      ['/byras', 'Dashboard', IconHome],
+      ['/byras/pesanan', 'Pesanan', IconReceipt],
+      ['/byras/buku', 'Buku', IconBook],
+      ['/byras/event', 'Event & PO', IconTag],
+    ],
+  },
+  {
+    label: 'Website',
+    items: [
+      ['/byras/tampilan', 'Tampilan Website', IconLayout],
+      ['/byras/pengaturan', 'Pengaturan Toko', IconSettings],
+    ],
+  },
+  {
+    label: 'Lainnya',
+    items: [
+      ['/byras/import', 'Import / Export', IconUpload],
+      ['/byras/kalkulator', 'Kalkulator Fee', IconCalculator],
+      ['/byras/laporan', 'Laporan', IconChart],
+    ],
+  },
 ];
+const MENU = MENU_GROUPS.flatMap((g) => g.items);
 
 export default function AdminLayout({ children }) {
   const path = usePathname();
@@ -151,7 +168,14 @@ export default function AdminLayout({ children }) {
               <IconArrowRight width={15} height={15} style={{ transform: 'rotate(180deg)' }} /> Kembali ke toko
             </Link>
 
-            {state === 'login' && (
+            {state === 'login' && isDemoMode && (
+              <div className="alert" style={{ marginTop: 14 }}>
+                <b>Mode demo lokal</b> (tanpa Supabase). Login dengan akun dummy:<br />
+                Email: <code>{DEMO_ADMIN.email}</code> · Password: <code>{DEMO_ADMIN.password}</code>
+              </div>
+            )}
+
+            {state === 'login' && !isDemoMode && (
               <p className="muted" style={{ fontSize: '.76rem', marginTop: 14, lineHeight: 1.6 }}>
                 Belum punya akun admin? Buat di Supabase → Authentication → Users (centang Auto Confirm),
                 lalu daftarkan emailnya di tabel <code>admins</code>.
@@ -175,14 +199,18 @@ export default function AdminLayout({ children }) {
           <span className="badge b-imp" style={{ fontSize: '.55rem' }}>Admin</span>
         </div>
 
-        <div className="admin-label">Menu utama</div>
-        <nav className="admin-nav">
-          {MENU.map(([href, label, Icon]) => (
-            <Link key={href} href={href} className={isMenuActive(href) ? 'on' : ''}>
-              <Icon width={18} height={18} /> {label}
-            </Link>
-          ))}
-        </nav>
+        {MENU_GROUPS.map((g) => (
+          <div key={g.label}>
+            <div className="admin-label">{g.label}</div>
+            <nav className="admin-nav">
+              {g.items.map(([href, label, Icon]) => (
+                <Link key={href} href={href} className={isMenuActive(href) ? 'on' : ''}>
+                  <Icon width={18} height={18} /> {label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        ))}
 
         <div className="admin-foot">
           <Link href="/"><IconArrowRight width={18} height={18} style={{ transform: 'rotate(180deg)' }} /> Lihat toko</Link>

@@ -55,7 +55,7 @@ function CurrencyCard({ initial }) {
     <div className="card" style={{ marginBottom: 16 }}>
       <div className="row between">
         <h2 style={{ margin: 0 }}>{CURRENCY_LABEL[cur]} → IDR</h2>
-        <span className={`status ${active ? 'st-selesai' : 'st-menunggu_pembayaran'}`}>
+        <span className={`status ${active ? 'st-selesai' : 'st-received'}`}>
           {active ? 'Aktif untuk pelanggan' : 'Belum aktif (lengkapi kurs & quotation)'}
           {dirty ? ' · belum disimpan' : ''}
         </span>

@@ -1,105 +1,85 @@
 'use client';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSettings } from '@/lib/useSettings';
 import { useI18n } from '@/lib/i18n';
-import { waLink } from '@/lib/format';
-import { IconWhatsApp, IconInstagram, IconMapPin, IconBook } from '@/components/Icons';
-import JoinGroup from '@/components/JoinGroup';
+import { parseFooterLinks, pickLang, isOn, FOOTER_TEXT_DEFAULTS } from '@/lib/siteConfig';
+import { IconWhatsApp, IconInstagram, IconMapPin, IconBook, IconTiktok, IconCart } from '@/components/Icons';
+import SmartLink, { useWaHref } from '@/components/SmartLink';
+import { StoreLogo } from '@/components/Header';
 
 export default function Footer() {
   const path = usePathname();
   const s = useSettings();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const wa = useWaHref();
   if (path.startsWith('/byras')) return null;
 
   const year = new Date().getFullYear();
   const store = s.store_name || 'Byra Books';
-  const showCalc = s.show_calculator === '1' || s.show_calculator === 'true';
+  const dark = (s.footer_style || 'dark') === 'dark';
+  const links = parseFooterLinks(s.footer_links).filter((l) => l.visible !== false);
+  const about = pickLang(s, 'footer_about', lang) || pickLang(FOOTER_TEXT_DEFAULTS, 'footer_about', lang);
+  const hours = s.footer_hours ?? FOOTER_TEXT_DEFAULTS.footer_hours;
+  const address = s.footer_address || '';
+  const copyright = (s.footer_copyright || `© ${year} ${store}. ${t('footer.rights')}`).replaceAll('{year}', year).replaceAll('{store}', store);
+
+  const socials = [
+    s.instagram_url && { href: s.instagram_url, label: 'Instagram', Icon: IconInstagram },
+    s.tiktok_url && { href: s.tiktok_url, label: 'TikTok', Icon: IconTiktok },
+    s.shopee_url && { href: s.shopee_url, label: 'Shopee', Icon: IconCart },
+    wa && { href: wa, label: 'WhatsApp', Icon: IconWhatsApp },
+  ].filter(Boolean);
 
   return (
     <>
-      <footer className="site-footer">
+      <footer className={`site-footer ${dark ? '' : 'light'}`}>
         <div className="container">
           <div className="footer-grid">
             <div className="footer-brand">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/logo-white.png" alt={store} />
-              <p>{t('footer.tagline')}</p>
-              <div className="footer-social">
-                {s.instagram_url && (
-                  <a href={s.instagram_url} target="_blank" rel="noreferrer" aria-label="Instagram">
-                    <IconInstagram />
-                  </a>
-                )}
-                {s.wa_number && (
-                  <a
-                    href={waLink(s.wa_number, t('wa.general'))}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="WhatsApp"
-                  >
-                    <IconWhatsApp />
-                  </a>
-                )}
+              <StoreLogo variant={dark ? 'light' : 'dark'} />
+              {about && <p>{about}</p>}
+              {socials.length > 0 && (
+                <div className="footer-social">
+                  {socials.map(({ href, label, Icon }) => (
+                    <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} title={label}>
+                      <Icon />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {links.length > 0 && (
+              <div className="footer-col">
+                <h4>{t('footer.quickLinks')}</h4>
+                {links.map((l) => (
+                  <SmartLink key={l.id} link={l.link}>{pickLang(l, 'label', lang)}</SmartLink>
+                ))}
               </div>
-            </div>
-
-            <div className="footer-col">
-              <h4>{t('footer.shop')}</h4>
-              <Link href="/katalog">{t('footer.allBooks')}</Link>
-              <Link href="/katalog?status=ready">{t('footer.ready')}</Link>
-              <Link href="/katalog?status=preorder">{t('footer.preorder')}</Link>
-              <Link href="/katalog?origin=impor">{t('footer.import')}</Link>
-              {showCalc && <Link href="/kalkulator">{t('footer.calculator')}</Link>}
-            </div>
-
-            <div className="footer-col">
-              <h4>{t('footer.help')}</h4>
-              <Link href="/pesanan">{t('footer.track')}</Link>
-              <Link href="/keranjang">{t('footer.cart')}</Link>
-              <Link href="/wishlist">{t('footer.wishlist')}</Link>
-              <Link href="/tentang">{t('footer.about')}</Link>
-              <Link href="/tentang#order">{t('footer.howToOrder')}</Link>
-            </div>
+            )}
 
             <div className="footer-col">
               <h4>{t('footer.contact')}</h4>
-              {s.wa_number ? (
-                <a href={waLink(s.wa_number, t('wa.general'))} target="_blank" rel="noreferrer">
-                  {t('footer.wa')}
-                </a>
-              ) : (
-                <span style={{ display: 'block', fontSize: '.88rem', padding: '4px 0' }}>{t('footer.wa')}</span>
+              {wa && <a href={wa} target="_blank" rel="noreferrer">{t('footer.wa')}</a>}
+              {address && (
+                <span className="footer-info"><IconMapPin width={15} height={15} /> {address}</span>
               )}
-              {s.shopee_url && <a href={s.shopee_url} target="_blank" rel="noreferrer">{t('footer.shopee')}</a>}
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.82rem', padding: '6px 0' }}>
-                <IconMapPin width={15} height={15} /> {t('footer.shipsFrom')}
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.82rem', padding: '6px 0' }}>
-                <IconBook width={15} height={15} /> {t('footer.hours')}
-              </span>
-              <JoinGroup size="btn-sm" label={t('nav.joinGroup')} />
+              {hours && (
+                <span className="footer-info"><IconBook width={15} height={15} /> {hours}</span>
+              )}
             </div>
           </div>
 
           <div className="footer-bottom">
-            <span>© {year} {store}. {t('footer.rights')}</span>
-            <span>{t('footer.madeWith')}</span>
+            <span>{copyright}</span>
           </div>
         </div>
       </footer>
 
-      {s.wa_number && (
-        <a
-          className="wa-float"
-          href={waLink(s.wa_number, t('wa.general'))}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={t('nav.chatAdmin')}
-        >
+      {wa && isOn(s.show_wa_float, true) && (
+        <a className="wa-float" href={wa} target="_blank" rel="noreferrer" aria-label={t('nav.chatAdmin')}>
           <IconWhatsApp width={18} height={18} />
-          <span>{t('nav.chatAdmin')}</span>
+          <span>{s.wa_float_label || t('nav.chatAdmin')}</span>
         </a>
       )}
     </>
