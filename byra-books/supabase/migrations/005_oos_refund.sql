@@ -16,11 +16,19 @@ alter table public.order_items
 alter table public.orders add column if not exists paid_amount numeric(12,0) not null default 0;
 alter table public.orders add column if not exists refunded_amount numeric(12,0) not null default 0;
 
--- Pesanan lama yang statusnya sudah dibayar/diproses/dikirim/selesai dianggap lunas,
+-- Pesanan hasil migrasi web lama: jumlah yang benar-benar dibayar (DP) tercatat di admin_note
+-- ("... dibayar Rp59.750, sisa ..."). Pakai angka itu, JANGAN dianggap lunas.
+update public.orders
+   set paid_amount = replace(substring(admin_note from 'dibayar Rp([0-9.]+)'), '.', '')::numeric
+ where paid_amount = 0 and admin_note ~ 'dibayar Rp[0-9]'
+   and status in ('menunggu_pembayaran', 'dibayar', 'diproses', 'dikirim', 'selesai');
+
+-- Pesanan lama lain yang statusnya sudah dibayar/diproses/dikirim/selesai dianggap lunas,
 -- supaya pelanggan tidak melihat "sisa bayar" palsu. (Hanya mengisi yang masih 0.)
 update public.orders
    set paid_amount = total
- where paid_amount = 0 and status in ('dibayar', 'diproses', 'dikirim', 'selesai');
+ where paid_amount = 0 and status in ('dibayar', 'diproses', 'dikirim', 'selesai')
+   and coalesce(admin_note, '') !~ 'dibayar Rp[0-9]';
 
 -- Admin menandai satu buku di pesanan sebagai OOS / tersedia lagi.
 -- Total pesanan dihitung ulang otomatis. Stok tidak dikembalikan (barangnya memang tidak ada),

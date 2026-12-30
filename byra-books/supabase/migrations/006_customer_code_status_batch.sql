@@ -58,10 +58,20 @@ alter table public.events add constraint events_po_status_check check (po_status
 -- trigger stok dimatikan sementara supaya penggantian nama status tidak memicu kembalikan/potong stok
 alter table public.orders disable trigger trg_orders_restore;
 alter table public.orders drop constraint if exists orders_status_check;
-update public.orders set status = case status
+-- 'diproses' dirinci memakai "Status lama: ..." di admin_note (migrasi web lama).
+-- Status campuran ("In transit, Ordered ...") memakai tahap paling awal.
+-- Yang baru dibayar sebagian ditandai DP 50%.
+update public.orders set
+  payment_plan = case when paid_amount > 0 and paid_amount < total then 'dp50' else payment_plan end,
+  status = case status
     when 'menunggu_pembayaran' then 'received'
     when 'dibayar' then 'received'
-    when 'diproses' then 'ordered'
+    when 'diproses' then case
+      when admin_note ~* 'Status lama:.*Ordered from' then 'ordered'
+      when admin_note ~* 'Status lama:.*In transit' then 'in_transit'
+      when admin_note ~* 'Status lama:.*Arrived at warehouse' then 'arrived'
+      when admin_note ~* 'Status lama:.*Packed' then 'packed'
+      else 'ordered' end
     when 'dikirim' then 'shipped'
     when 'selesai' then 'shipped'
     when 'dibatalkan' then 'cancelled'
@@ -73,6 +83,11 @@ alter table public.orders add constraint orders_status_check
 alter table public.orders enable trigger trg_orders_restore;
 
 -- ---------- isi kode customer untuk pesanan lama (satu kode per nomor WA) ----------
+-- Kode lama sudah berbentuk BYR-AU8989 / BYR-AU8989-1130 → pertahankan BYR-AU8989 yang sudah
+-- dikenal pelanggan. Kode baru hanya dibuat untuk pesanan yang tidak punya kode seperti itu.
+update public.orders set customer_code = substring(upper(code) from '^(BYR-[A-Z]{2}[0-9]{4})(-|$)')
+ where customer_code is null and upper(code) ~ '^BYR-[A-Z]{2}[0-9]{4}(-|$)';
+
 do $$
 declare
   r record;
