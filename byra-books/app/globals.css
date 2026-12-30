@@ -1425,7 +1425,7 @@ tbody tr:hover { background: #fbfdff; }
   border-radius: 50%;
   background: rgba(242, 167, 188, .25);
 }
-.login-aside img { height: 42px; width: auto; }
+.login-aside img { height: 42px; width: auto; align-self: flex-start; object-fit: contain; }
 .login-aside h2 { color: #fff; font-size: 1.6rem; margin-top: 40px; }
 .login-aside p { color: rgba(255, 255, 255, .7); font-size: .9rem; }
 .login-form { padding: 48px 44px; display: flex; flex-direction: column; justify-content: center; }
@@ -1664,7 +1664,7 @@ tbody tr:hover { background: #fbfdff; }
   .track-search .btn { width: 100%; }
   .login-card { grid-template-columns: 1fr; max-width: 440px; }
   .login-aside { display: none; }
-  .login-form .brand-mobile { display: block; height: 40px; width: auto; margin-bottom: 20px; }
+  .login-form .brand-mobile { display: block; height: 40px; width: auto; align-self: flex-start; object-fit: contain; margin-bottom: 20px; }
   .admin-wrap { grid-template-columns: 1fr; }
   .admin-side {
     position: fixed;
