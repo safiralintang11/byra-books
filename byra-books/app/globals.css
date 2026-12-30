@@ -1916,12 +1916,13 @@ tbody tr:hover { background: #fbfdff; }
   .batch-list { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr; }
 }
-@media (min-width: 961px) and (max-width: 1080px) {
-  .nav { display: flex; }
-  .menu-toggle { display: none; }
+/* 1081–1280px: menu dipadatkan supaya tombol keranjang tidak keluar layar; di bawah itu pakai tombol menu */
+@media (min-width: 1081px) and (max-width: 1280px) {
   .nav-link { padding: 9px 8px; font-size: .74rem; }
-  .cart-btn span:not(.count) { display: none; }
+  .cart-btn > span:not(.count) { display: none; }
 }
+/* menu samping yang tertutup tidak meninggalkan bayangan di tepi layar */
+.mobile-drawer:not(.open) .panel { box-shadow: none; }
 @media (max-width: 1080px) {
   .footer-grid .footer-col:last-child { grid-column: auto; }
 }
